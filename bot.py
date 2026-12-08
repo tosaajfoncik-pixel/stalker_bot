@@ -4,7 +4,6 @@ import sqlite3
 import asyncio
 from aiohttp import web
 from aiogram import Bot, Dispatcher, types
-from aiogram.utils import executor
 
 logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TOKEN")
@@ -12,11 +11,12 @@ TOKEN = os.environ.get("TOKEN")
 bot = Bot(token=TOKEN)
 dp = Dispatcher(bot)
 
-# Заглушка для Render
+# Веб-сервер, который нужен Render для проверки
 async def handle(request):
-    return web.Response(text="Bot is running")
+    return web.Response(text="OK")
 
-async def start_web():
+# Запуск бота внутри веб-сервера
+async def main():
     app = web.Application()
     app.router.add_get('/', handle)
     runner = web.AppRunner(app)
@@ -25,8 +25,10 @@ async def start_web():
     site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
     logging.info(f"Web server started on port {port}")
+    
+    # Запускаем Telegram-бота
+    await dp.start_polling()
 
-# Обработчик любых сообщений
 @dp.message_handler()
 async def cam(msg: types.Message):
     text = msg.text.strip()
@@ -48,6 +50,4 @@ async def cam(msg: types.Message):
         await msg.answer(f"Я жив! Ты написал: {text}")
 
 if __name__ == '__main__':
-    loop = asyncio.get_event_loop()
-    loop.create_task(start_web())
-    executor.start_polling(dp, skip_updates=True)
+    asyncio.run(main())
