@@ -11,23 +11,16 @@ TOKEN = os.environ.get("TOKEN")
 bot = Bot(token=TOKEN)
 dp = Dispatcher(bot)
 
-# Веб-сервер, который нужен Render для проверки
+# Создаем базу при старте
+def init_db():
+    con = sqlite3.connect("cameras.db")
+    con.execute("CREATE TABLE IF NOT EXISTS cameras (id INTEGER PRIMARY KEY, city TEXT, url TEXT, status TEXT)")
+    con.commit()
+    con.close()
+
+# Веб-сервер
 async def handle(request):
     return web.Response(text="OK")
-
-# Запуск бота внутри веб-сервера
-async def main():
-    app = web.Application()
-    app.router.add_get('/', handle)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.environ.get("PORT", 8080))
-    site = web.TCPSite(runner, '0.0.0.0', port)
-    await site.start()
-    logging.info(f"Web server started on port {port}")
-    
-    # Запускаем Telegram-бота
-    await dp.start_polling()
 
 @dp.message_handler()
 async def cam(msg: types.Message):
@@ -38,16 +31,31 @@ async def cam(msg: types.Message):
         except IndexError:
             city = "Москва"
             
-        con = sqlite3.connect("cameras.db")
-        rows = con.execute("SELECT url FROM cameras WHERE city=? AND status='ok' LIMIT 10", (city,)).fetchall()
-        con.close()
-        
-        if not rows:
-            await msg.answer(f"Нет активных камер: {city}")
-        else:
-            await msg.answer("\n".join(r[0] for r in rows))
+        try:
+            con = sqlite3.connect("cameras.db")
+            rows = con.execute("SELECT url FROM cameras WHERE city=? AND status='ok' LIMIT 10", (city,)).fetchall()
+            con.close()
+            
+            if not rows:
+                await msg.answer(f"Нет активных камер: {city}")
+            else:
+                await msg.answer("\n".join(r[0] for r in rows))
+        except Exception as e:
+            await msg.answer(f"Ошибка базы: {e}")
     else:
         await msg.answer(f"Я жив! Ты написал: {text}")
+
+async def main():
+    init_db() # Создаем базу
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    
+    await dp.start_polling()
 
 if __name__ == '__main__':
     asyncio.run(main())
