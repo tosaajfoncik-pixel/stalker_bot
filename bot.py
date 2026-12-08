@@ -1,63 +1,60 @@
 import os
 import logging
-import sqlite3
 import asyncio
 from aiohttp import web
 from aiogram import Bot, Dispatcher, types
+from aiogram.utils import executor
+from openai import AsyncOpenAI
 
 logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TOKEN")
+OPENAI_KEY = os.environ.get("OPENAI_KEY")
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher(bot)
-
-def init_db():
-    con = sqlite3.connect("cameras.db")
-    con.execute("CREATE TABLE IF NOT EXISTS cameras (id INTEGER PRIMARY KEY, city TEXT, url TEXT, status TEXT)")
-    con.commit()
-    con.close()
+client = AsyncOpenAI(api_key=OPENAI_KEY)
 
 async def handle(request):
     return web.Response(text="OK")
 
 @dp.message_handler()
-async def cam(msg: types.Message):
+async def report_bot(msg: types.Message):
     text = msg.text.strip()
     
-    # Команда /scan (имитация сбора камер)
-    if text.startswith('/scan'):
-        city = text.split(maxsplit=1)[1] if len(text.split(maxsplit=1)) > 1 else "Москва"
-        con = sqlite3.connect("cameras.db")
-        # Добавляем тестовую камеру
-        con.execute("INSERT INTO cameras (city, url, status) VALUES (?, ?, ?)", (city, "rtsp://demo.camera/stream1", "ok"))
-        con.commit()
-        con.close()
-        await msg.answer(f"Сканирование завершено. В базу {city} добавлена 1 камера.")
-        return
-
-    # Команда /cam
-    if text.startswith('/cam'):
-        try:
-            city = text.split(maxsplit=1)[1]
-        except IndexError:
-            city = "Москва"
+    if text.startswith('/report'):
+        topic = text.replace('/report', '').strip()
+        if not topic:
+            await msg.answer("Укажи тему. Пример: /report Влияние гравитации на время")
+            return
             
+        await msg.answer(f"Генерирую идеальный доклад по теме: {topic}. Подожди...")
+        
+        system_prompt = (
+            "Ты — лучший академический ассистент в мире. Твоя задача — писать идеальные доклады. "
+            "Ты всегда используешь строгую структуру: Титульный лист (с указанием 'Доклад на тему: ...'), "
+            "Введение, Основная часть, Заключение, Список литературы. "
+            "Текст должен быть написан академическим языком, без воды, с глубоким анализом темы."
+        )
+        
+        user_prompt = f"Напиши доклад на тему: {topic}"
+        
         try:
-            con = sqlite3.connect("cameras.db")
-            rows = con.execute("SELECT url FROM cameras WHERE city=? AND status='ok' LIMIT 10", (city,)).fetchall()
-            con.close()
-            
-            if not rows:
-                await msg.answer(f"Нет активных камер: {city}")
-            else:
-                await msg.answer("\n".join(r[0] for r in rows))
+            response = await client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=2000
+            )
+            report_text = response.choices[0].message.content
+            await msg.answer(report_text)
         except Exception as e:
-            await msg.answer(f"Ошибка базы: {e}")
+            await msg.answer(f"Ошибка генерации: {e}")
     else:
-        await msg.answer(f"Я жив! Ты написал: {text}")
+        await msg.answer("Я готов делать доклады лучше всех! Используй команду /report и тему.")
 
 async def main():
-    init_db()
     app = web.Application()
     app.router.add_get('/', handle)
     runner = web.AppRunner(app)
