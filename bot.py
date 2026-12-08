@@ -11,20 +11,31 @@ TOKEN = os.environ.get("TOKEN")
 bot = Bot(token=TOKEN)
 dp = Dispatcher(bot)
 
-# Создаем базу при старте
 def init_db():
     con = sqlite3.connect("cameras.db")
     con.execute("CREATE TABLE IF NOT EXISTS cameras (id INTEGER PRIMARY KEY, city TEXT, url TEXT, status TEXT)")
     con.commit()
     con.close()
 
-# Веб-сервер
 async def handle(request):
     return web.Response(text="OK")
 
 @dp.message_handler()
 async def cam(msg: types.Message):
     text = msg.text.strip()
+    
+    # Команда /scan (имитация сбора камер)
+    if text.startswith('/scan'):
+        city = text.split(maxsplit=1)[1] if len(text.split(maxsplit=1)) > 1 else "Москва"
+        con = sqlite3.connect("cameras.db")
+        # Добавляем тестовую камеру
+        con.execute("INSERT INTO cameras (city, url, status) VALUES (?, ?, ?)", (city, "rtsp://demo.camera/stream1", "ok"))
+        con.commit()
+        con.close()
+        await msg.answer(f"Сканирование завершено. В базу {city} добавлена 1 камера.")
+        return
+
+    # Команда /cam
     if text.startswith('/cam'):
         try:
             city = text.split(maxsplit=1)[1]
@@ -46,7 +57,7 @@ async def cam(msg: types.Message):
         await msg.answer(f"Я жив! Ты написал: {text}")
 
 async def main():
-    init_db() # Создаем базу
+    init_db()
     app = web.Application()
     app.router.add_get('/', handle)
     runner = web.AppRunner(app)
