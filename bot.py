@@ -8,7 +8,7 @@ from openai import AsyncOpenAI
 
 logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("9237474206:AAH9ky8Ov5J7I-sK0IB-ViJaxA0BhPC5El8")
-OPENAI_KEY = os.environ.get("OPENAI_KEY")
+OPENAI_KEY = os.environ.get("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")
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher(bot)
