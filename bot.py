@@ -7,7 +7,7 @@ from aiogram.utils import executor
 from openai import AsyncOpenAI
 
 logging.basicConfig(level=logging.INFO)
-TOKEN = os.environ.get("TOKEN")
+TOKEN = os.environ.get("9237474206:AAERLMzEKIObeX3fA6U8oUSuw4N_U-neTFM")
 OPENAI_KEY = os.environ.get("OPENAI_KEY")
 
 bot = Bot(token=TOKEN)
